@@ -32,19 +32,17 @@
             <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
                 <p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Menu</p>
 
-                @foreach (config('navigation.items') as $item)
+                @foreach (\App\Support\Navigation::items() as $item)
                     <a href="{{ route($item['route']) }}" wire:navigate
                         @class(['nav-link', 'nav-link-active' => request()->routeIs($item['active'] ?? $item['route'])])>
                         <x-icon :name="$item['icon']" class="size-[18px] shrink-0" />
                         <span class="truncate">{{ $item['label'] }}</span>
-                        @isset($item['badge'])
-                            @if ($item['badge']() > 0)
-                                <span
-                                    class="ml-auto rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
-                                    {{ $item['badge']() }}
-                                </span>
-                            @endif
-                        @endisset
+                        @if (($item['badge'] ?? 0) > 0)
+                            <span
+                                class="ml-auto rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                                {{ $item['badge'] }}
+                            </span>
+                        @endif
                     </a>
                 @endforeach
             </nav>
