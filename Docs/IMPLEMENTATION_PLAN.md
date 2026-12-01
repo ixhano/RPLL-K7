@@ -20,7 +20,8 @@ apa yang menjadi pekerjaan berikutnya.
 
 ### Modul bisnis — selesai untuk alur inti
 
-- [x] **Smart POS** — keranjang, DIRECT/DELIVERY, pelanggan opsional, harga snapshot, uang
+- [x] **Smart POS** — keranjang, DIRECT/DELIVERY, pelanggan terkunci untuk walk-in dan wajib
+      untuk antar, harga snapshot, uang
       diterima & kembalian, nota cetak, redirect ke detail nota.
 - [x] **Jurnal pemasukan otomatis** dari nota lunas dalam transaksi database yang sama.
 - [x] **Pengiriman** — jadwalkan rute & driver, laporan aktual (diserahkan/kembali), catatan,

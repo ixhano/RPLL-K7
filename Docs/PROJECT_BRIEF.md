@@ -40,7 +40,8 @@ Tidak ada role Kasir terpisah, aplikasi Driver, sinkronisasi offline, atau dashb
 ## Menu aplikasi (8 menu)
 
 1. **Dashboard** — ringkasan penjualan, galon beredar, pengiriman tertunda, struk perlu review, arus kas.
-2. **Smart POS** — transaksi DIRECT/DELIVERY, pelanggan opsional, harga snapshot, lunas saat checkout.
+2. **Smart POS** — transaksi DIRECT/DELIVERY, harga snapshot, lunas saat checkout. Walk-in selalu
+   tanpa pelanggan (pilihan pelanggan dikunci); pesanan antar wajib memakai pelanggan terdaftar.
 3. **Pengiriman & Validasi Struk** — jadwal rute, laporan aktual driver, unggah foto struk, pemeriksaan.
 4. **Buku Besar Galon** — saldo pelanggan, riwayat keluar/kembali, laporan kerusakan & kompensasi.
 5. **Persediaan & Restock** — stok barang operasional, rekomendasi restock, purchase order & penerimaan.
@@ -58,7 +59,8 @@ sehingga jumlah menu 8, bukan 9 atau 14.
   barang operasional, bukan produk penjualan.
 - Setiap nota **lunas saat checkout**; metode CASH atau TRANSFER. Tidak ada cicilan, piutang, atau
   pembayaran tertunda.
-- Pelanggan boleh kosong untuk walk-in DIRECT. DELIVERY wajib memiliki alamat.
+- Pelanggan **selalu kosong** untuk walk-in DIRECT (pilihan pelanggan dikunci). DELIVERY wajib
+  memakai pelanggan terdaftar **dan** memiliki alamat pengiriman.
 - Harga satuan disalin ke baris nota sebagai **snapshot**; perubahan harga master tidak mengubah
   nota lama. Total nota = Σ(quantity × unit_price snapshot).
 - Jurnal pemasukan dibuat otomatis dalam transaksi database yang sama dengan nota.

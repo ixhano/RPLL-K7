@@ -88,8 +88,8 @@ class MasterDataCrudTest extends TestCase
     {
         Livewire::test(Products::class)
             ->call('create')
-            ->set('product_name', 'Galon Isi Ulang 19L')
-            ->set('unit_price', '20000')
+            ->set('product_name', 'Air Isi Ulang')
+            ->set('unit_price', '5000')
             ->call('save')
             ->assertHasNoErrors();
 

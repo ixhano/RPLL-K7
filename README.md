@@ -39,7 +39,7 @@ Aplikasi memiliki **8 menu**:
 | Menu | Isi |
 |---|---|
 | **Dashboard** | Penjualan hari ini, galon beredar, pengiriman tertunda, struk perlu review, arus kas |
-| **Smart POS** | Transaksi DIRECT/DELIVERY, pelanggan opsional, harga snapshot, uang diterima & kembalian, nota |
+| **Smart POS** | Transaksi DIRECT/DELIVERY, pelanggan terkunci untuk walk-in dan wajib untuk antar, harga snapshot, uang diterima & kembalian, nota |
 | **Pengiriman & Validasi Struk** | Jadwal rute + driver, laporan jumlah aktual, unggah foto struk, pemeriksaan & persetujuan |
 | **Buku Besar Galon** | Saldo galon per pelanggan, riwayat keluar/kembali, laporan kerusakan & kompensasi |
 | **Persediaan & Restock** | Stok barang operasional, rekomendasi restock, Purchase Order & penerimaan barang |
@@ -412,7 +412,8 @@ Mengisi data sintetis (bukan data toko sebenarnya):
 
 - 1 admin + akun login `admin`
 - 3 driver (tanpa akun)
-- 5 pelanggan, 3 produk, 2 supplier, 4 barang operasional
+- 5 pelanggan, 2 produk (Air Isi Ulang Rp 5.000 dan Galon + Air Isi Ulang Rp 55.000),
+  2 supplier, 4 barang operasional
 - 3 nota: walk-in, satu sudah terkirim (beserta entri buku besar galon), satu menunggu laporan
 - 1 rute + 2 pengantaran
 

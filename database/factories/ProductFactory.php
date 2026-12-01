@@ -15,9 +15,9 @@ class ProductFactory extends Factory
     public function definition(): array
     {
         return [
-            'product_name' => 'Galon Isi Ulang 19L',
+            'product_name' => 'Air Isi Ulang',
             'unit' => 'galon',
-            'unit_price' => 20000,
+            'unit_price' => 5000,
             'is_active' => true,
         ];
     }

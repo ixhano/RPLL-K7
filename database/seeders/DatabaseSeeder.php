@@ -60,23 +60,16 @@ class DatabaseSeeder extends Seeder
         ]));
 
         $galonIsi = Product::query()->create([
-            'product_name' => 'Galon Isi Ulang 19L',
+            'product_name' => 'Air Isi Ulang',
             'unit' => 'galon',
-            'unit_price' => 20000,
+            'unit_price' => 5000,
             'is_active' => true,
         ]);
 
         $galonBaru = Product::query()->create([
-            'product_name' => 'Galon Baru + Isi 19L',
+            'product_name' => 'Galon + Air Isi Ulang',
             'unit' => 'unit',
             'unit_price' => 55000,
-            'is_active' => true,
-        ]);
-
-        Product::query()->create([
-            'product_name' => 'Tutup Galon Higienis',
-            'unit' => 'pcs',
-            'unit_price' => 3000,
             'is_active' => true,
         ]);
 
@@ -160,7 +153,7 @@ class DatabaseSeeder extends Seeder
             type: OrderType::DIRECT,
             paymentMethod: PaymentMethod::CASH,
             quantities: [$galonIsi->product_id => 3, $galonBaru->product_id => 1],
-            paidAmount: 120000,
+            paidAmount: 100000,
         );
 
         // Nota antar yang sudah selesai dikirim.
@@ -206,7 +199,7 @@ class DatabaseSeeder extends Seeder
             quantities: [$galonIsi->product_id => 2],
             customerId: $customers[1]->customer_id,
             deliveryAddress: $customers[1]->address,
-            paidAmount: 50000,
+            paidAmount: 20000,
         );
 
         Delivery::query()->create([

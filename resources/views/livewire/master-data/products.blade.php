@@ -67,7 +67,7 @@
         <div class="space-y-4">
             <div>
                 <label class="field-label">Nama Produk</label>
-                <input type="text" wire:model="product_name" class="field" placeholder="Galon Isi Ulang 19L">
+                <input type="text" wire:model="product_name" class="field" placeholder="Air Isi Ulang">
                 @error('product_name') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
             </div>
 

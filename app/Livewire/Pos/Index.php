@@ -49,17 +49,31 @@ class Index extends Component
 
         $this->orderType = $type;
 
-        if ($type === 'DELIVERY' && $this->customerId) {
-            $customer = Customer::find($this->customerId);
-            $this->deliveryAddress = $customer?->address ?? $this->deliveryAddress;
+        if ($type === 'DIRECT') {
+            // Walk-in selalu tanpa pelanggan: pelanggan dikunci.
+            $this->customerId = null;
+            $this->deliveryAddress = '';
+        } else {
+            // Antar wajib memakai pelanggan terdaftar; alamat mengikuti pelanggan.
+            $this->deliveryAddress = $this->customerId
+                ? (Customer::find($this->customerId)?->address ?? '')
+                : '';
         }
+
+        $this->resetValidation(['customerId', 'deliveryAddress']);
     }
 
     public function updatedCustomerId(?int $value): void
     {
-        if ($value && $this->orderType === 'DELIVERY') {
-            $this->deliveryAddress = Customer::find($value)?->address ?? '';
+        if ($this->orderType === 'DIRECT') {
+            $this->customerId = null;
+
+            return;
         }
+
+        $this->deliveryAddress = $value
+            ? (Customer::find($value)?->address ?? '')
+            : '';
     }
 
     public function increment(int $productId): void
@@ -89,17 +103,41 @@ class Index extends Component
         $this->paidAmount = (string) (int) ceil($this->total());
     }
 
-    public function openCheckout(): void
+    /**
+     * Aturan validasi checkout.
+     *
+     * Walk-in (DIRECT) selalu tanpa pelanggan; pesanan antar (DELIVERY) wajib
+     * memilih pelanggan terdaftar agar saldo galon dapat dilacak.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function checkoutRules(): array
     {
-        $this->validate([
-            'customerId' => ['nullable', 'integer', 'exists:customers,customer_id'],
+        return [
             'orderType' => ['required', 'in:DIRECT,DELIVERY'],
+            'customerId' => $this->orderType === 'DELIVERY'
+                ? ['required', 'integer', 'exists:customers,customer_id']
+                : ['nullable'],
             'deliveryAddress' => ['required_if:orderType,DELIVERY', 'nullable', 'string', 'max:255'],
             'paymentMethod' => ['required', 'in:CASH,TRANSFER'],
             'paidAmount' => ['nullable', 'numeric', 'min:0'],
-        ], [
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function checkoutMessages(): array
+    {
+        return [
+            'customerId.required' => 'Pesanan antar wajib memilih pelanggan terdaftar.',
             'deliveryAddress.required_if' => 'Pesanan antar wajib memiliki alamat pengiriman.',
-        ]);
+        ];
+    }
+
+    public function openCheckout(): void
+    {
+        $this->validate($this->checkoutRules(), $this->checkoutMessages());
 
         if ($this->total() <= 0) {
             $this->addError('quantities', 'Pilih minimal satu produk dengan jumlah lebih dari nol.');
@@ -112,15 +150,7 @@ class Index extends Component
 
     public function checkout(CheckoutOrder $checkout)
     {
-        $this->validate([
-            'customerId' => ['nullable', 'integer', 'exists:customers,customer_id'],
-            'orderType' => ['required', 'in:DIRECT,DELIVERY'],
-            'deliveryAddress' => ['required_if:orderType,DELIVERY', 'nullable', 'string', 'max:255'],
-            'paymentMethod' => ['required', 'in:CASH,TRANSFER'],
-            'paidAmount' => ['nullable', 'numeric', 'min:0'],
-        ], [
-            'deliveryAddress.required_if' => 'Pesanan antar wajib memiliki alamat pengiriman.',
-        ]);
+        $this->validate($this->checkoutRules(), $this->checkoutMessages());
 
         try {
             $order = $checkout->handle(

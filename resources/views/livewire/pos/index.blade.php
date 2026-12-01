@@ -29,15 +29,32 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label class="field-label">Pelanggan</label>
-                        <select wire:model.live="customerId" class="field">
-                            <option value="">Walk-in (tanpa pelanggan)</option>
-                            @foreach ($customers as $customer)
-                                <option value="{{ $customer->customer_id }}">
-                                    {{ $customer->customer_name }}{{ $customer->address ? ' — '.$customer->address : '' }}
-                                </option>
-                            @endforeach
+                        <select wire:model.live="customerId" class="field @error('customerId') field-error @enderror"
+                            @disabled($orderType === 'DIRECT')>
+                            @if ($orderType === 'DIRECT')
+                                <option value="">Walk-in (tanpa pelanggan)</option>
+                            @else
+                                <option value="">Pilih pelanggan terdaftar…</option>
+                                @foreach ($customers as $customer)
+                                    <option value="{{ $customer->customer_id }}">
+                                        {{ $customer->customer_name }}{{ $customer->address ? ' — '.$customer->address : '' }}
+                                    </option>
+                                @endforeach
+                            @endif
                         </select>
-                        @error('customerId') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                        @error('customerId')
+                            <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p>
+                        @else
+                            @if ($orderType === 'DIRECT')
+                                <p class="mt-1.5 text-[11px] text-slate-400">
+                                    Walk-in tidak memakai pelanggan. Pilih Delivery untuk memakai pelanggan terdaftar.
+                                </p>
+                            @else
+                                <p class="mt-1.5 text-[11px] text-slate-400">
+                                    Pesanan antar wajib memakai pelanggan terdaftar agar saldo galon terlacak.
+                                </p>
+                            @endif
+                        @enderror
                     </div>
 
                     <div>
@@ -271,6 +288,12 @@
             <div class="flex items-center justify-between text-sm">
                 <span class="text-slate-500">Tipe pesanan</span>
                 <span class="font-semibold">{{ \App\Enums\OrderType::from($orderType)->label() }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+                <span class="text-slate-500">Pelanggan</span>
+                <span class="font-semibold">
+                    {{ $customerId ? ($customers->firstWhere('customer_id', $customerId)?->customer_name ?? '-') : 'Walk-in' }}
+                </span>
             </div>
 
             <p class="rounded-lg bg-slate-50 px-3 py-2 text-[12px] text-slate-500">

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\EmployeeRole;
 use App\Enums\PaymentMethod;
 use App\Livewire\Pos\Index;
+use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\SalesOrder;
@@ -66,13 +67,62 @@ class PosComponentTest extends TestCase
     public function test_delivery_checkout_requires_address(): void
     {
         $this->actingAsAdmin();
-        $product = Product::factory()->create(['unit_price' => 20000, 'is_active' => true]);
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+        $customer = Customer::factory()->create();
 
         Livewire::test(Index::class)
             ->call('increment', $product->product_id)
             ->call('setOrderType', 'DELIVERY')
+            ->set('customerId', $customer->customer_id)
             ->set('deliveryAddress', '')
             ->call('openCheckout')
             ->assertHasErrors(['deliveryAddress']);
+    }
+
+    public function test_walk_in_order_type_locks_customer_selection(): void
+    {
+        $this->actingAsAdmin();
+        Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+        $customer = Customer::factory()->create();
+
+        Livewire::test(Index::class)
+            ->call('setOrderType', 'DELIVERY')
+            ->set('customerId', $customer->customer_id)
+            ->assertSet('customerId', $customer->customer_id)
+            ->call('setOrderType', 'DIRECT')
+            ->assertSet('customerId', null)
+            ->assertSet('deliveryAddress', '');
+    }
+
+    public function test_delivery_order_type_requires_registered_customer(): void
+    {
+        $this->actingAsAdmin();
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+
+        Livewire::test(Index::class)
+            ->call('increment', $product->product_id)
+            ->call('setOrderType', 'DELIVERY')
+            ->set('customerId', null)
+            ->set('deliveryAddress', 'Jl. Melati No. 14')
+            ->call('openCheckout')
+            ->assertHasErrors(['customerId']);
+    }
+
+    public function test_walk_in_checkout_ignores_customer_id(): void
+    {
+        $this->actingAsAdmin();
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+        $customer = Customer::factory()->create();
+
+        Livewire::test(Index::class)
+            ->call('increment', $product->product_id)
+            ->set('customerId', $customer->customer_id)
+            ->call('setOrderType', 'DIRECT')
+            ->set('paidAmount', '5000')
+            ->call('checkout')
+            ->assertHasNoErrors();
+
+        $order = SalesOrder::query()->firstOrFail();
+        $this->assertNull($order->customer_id);
     }
 }

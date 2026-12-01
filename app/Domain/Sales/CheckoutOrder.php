@@ -46,6 +46,12 @@ class CheckoutOrder
             throw new DomainException('Pesanan antar wajib memiliki alamat pengiriman.');
         }
 
+        // Pengantaran tanpa pelanggan terdaftar tidak bisa melacak saldo galon,
+        // sehingga pesanan antar wajib memakai pelanggan terdaftar.
+        if ($type === OrderType::DELIVERY && $customerId === null) {
+            throw new DomainException('Pesanan antar wajib memilih pelanggan terdaftar.');
+        }
+
         $products = Product::query()
             ->whereIn('product_id', array_keys($quantities))
             ->where('is_active', true)
@@ -84,7 +90,7 @@ class CheckoutOrder
         ) {
             $order = SalesOrder::create([
                 'invoice_no' => SalesOrder::nextInvoiceNo(),
-                'customer_id' => $customerId,
+                'customer_id' => $type === OrderType::DELIVERY ? $customerId : null,
                 'processed_by_employee_id' => $admin->employee_id,
                 'order_date' => $orderDate ?? now(),
                 'order_type' => $type,

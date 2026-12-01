@@ -15,6 +15,7 @@ use App\Models\DeliveryRoute;
 use App\Models\Employee;
 use App\Models\GallonLedgerEntry;
 use App\Models\Product;
+use App\Models\SalesOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,20 +23,20 @@ class DeliveryLedgerTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function scenario(?Customer $customer = null): array
+    private function scenario(Customer $customer): array
     {
         $admin = Employee::factory()->create(['role' => EmployeeRole::ADMIN]);
         $driver = Employee::factory()->create(['role' => EmployeeRole::DRIVER]);
-        $product = Product::factory()->create(['unit_price' => 20000, 'is_active' => true]);
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
 
         $order = app(CheckoutOrder::class)->handle(
             admin: $admin,
             type: OrderType::DELIVERY,
             paymentMethod: PaymentMethod::CASH,
             quantities: [$product->product_id => 5],
-            customerId: $customer?->customer_id,
+            customerId: $customer->customer_id,
             deliveryAddress: 'Jl. Melati No. 14',
-            paidAmount: 100000,
+            paidAmount: 50000,
         );
 
         $route = DeliveryRoute::query()->create([
@@ -109,9 +110,67 @@ class DeliveryLedgerTest extends TestCase
         $service->handle($delivery->fresh(), DeliveryStatus::DELIVERED, $admin, 5, 2);
     }
 
-    public function test_walk_in_order_without_customer_creates_no_ledger(): void
+    public function test_delivery_order_requires_a_registered_customer(): void
     {
-        [$admin, $delivery] = $this->scenario(null);
+        $admin = Employee::factory()->create(['role' => EmployeeRole::ADMIN]);
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+
+        $this->expectException(DomainException::class);
+
+        app(CheckoutOrder::class)->handle(
+            admin: $admin,
+            type: OrderType::DELIVERY,
+            paymentMethod: PaymentMethod::CASH,
+            quantities: [$product->product_id => 1],
+            customerId: null,
+            deliveryAddress: 'Jl. Melati No. 14',
+            paidAmount: 5000,
+        );
+    }
+
+    public function test_ledger_guard_skips_legacy_delivery_without_customer(): void
+    {
+        // Data lama yang dibuat sebelum aturan "antar wajib pelanggan" berlaku:
+        // pengantaran tetap harus aman dan tidak membuat entri buku besar.
+        $admin = Employee::factory()->create(['role' => EmployeeRole::ADMIN]);
+        $driver = Employee::factory()->create(['role' => EmployeeRole::DRIVER]);
+        $product = Product::factory()->create(['unit_price' => 5000, 'is_active' => true]);
+
+        $order = SalesOrder::query()->create([
+            'invoice_no' => SalesOrder::nextInvoiceNo(),
+            'customer_id' => null,
+            'processed_by_employee_id' => $admin->employee_id,
+            'order_date' => now(),
+            'order_type' => OrderType::DELIVERY,
+            'order_status' => 'PAID',
+            'delivery_address' => 'Jl. Melati No. 14',
+            'payment_method' => PaymentMethod::CASH,
+            'paid_at' => now(),
+            'total_amount' => 25000,
+            'paid_amount' => 25000,
+        ]);
+
+        $order->lines()->create([
+            'product_id' => $product->product_id,
+            'quantity' => 5,
+            'unit_price' => 5000,
+            'line_total' => 25000,
+        ]);
+
+        $route = DeliveryRoute::query()->create([
+            'driver_employee_id' => $driver->employee_id,
+            'route_date' => now()->toDateString(),
+            'route_name' => 'Rute Lama',
+            'route_status' => 'PLANNED',
+        ]);
+
+        $delivery = Delivery::query()->create([
+            'route_id' => $route->route_id,
+            'order_id' => $order->order_id,
+            'sequence_no' => 1,
+            'delivery_status' => DeliveryStatus::ASSIGNED,
+            'assigned_at' => now(),
+        ]);
 
         app(ConfirmDeliveryReport::class)->handle($delivery, DeliveryStatus::DELIVERED, $admin, 5, 0);
 
