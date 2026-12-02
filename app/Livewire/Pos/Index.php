@@ -139,8 +139,16 @@ class Index extends Component
     {
         $this->validate($this->checkoutRules(), $this->checkoutMessages());
 
-        if ($this->total() <= 0) {
+        $total = $this->total();
+
+        if ($total <= 0) {
             $this->addError('quantities', 'Pilih minimal satu produk dengan jumlah lebih dari nol.');
+
+            return;
+        }
+
+        if ($this->paymentMethod === 'CASH' && $this->paidAmount !== '' && (float) $this->paidAmount < $total) {
+            $this->addError('paidAmount', 'Uang diterima kurang dari total tagihan.');
 
             return;
         }
@@ -152,9 +160,18 @@ class Index extends Component
     {
         $this->validate($this->checkoutRules(), $this->checkoutMessages());
 
+        $employee = auth()->user()?->employee;
+
+        if (! $employee) {
+            $this->showCheckoutModal = false;
+            $this->addError('checkout', 'Akun ini belum terhubung ke data pegawai.');
+
+            return;
+        }
+
         try {
             $order = $checkout->handle(
-                admin: auth()->user()->employee,
+                admin: $employee,
                 type: OrderType::from($this->orderType),
                 paymentMethod: PaymentMethod::from($this->paymentMethod),
                 quantities: $this->quantities,

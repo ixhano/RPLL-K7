@@ -254,6 +254,12 @@
                         @endif
                     </div>
 
+                    @if ($errors->hasAny(['customerId', 'deliveryAddress', 'quantities', 'paidAmount', 'checkout']))
+                        <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] text-rose-700">
+                            {{ $errors->first() }}
+                        </div>
+                    @endif
+
                     <button type="button" wire:click="openCheckout" class="btn-primary w-full"
                         @disabled($total <= 0)>
                         <x-icon name="printer" class="size-4" />

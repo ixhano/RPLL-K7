@@ -123,11 +123,21 @@
                         </thead>
                         <tbody>
                             @foreach ($recommendations as $rec)
+                                @php
+                                    $packSize = max(1, (int) ($rec->item?->pack_size ?? 1));
+                                    $recommendedUnits = $rec->recommended_packs * $packSize;
+                                @endphp
                                 <tr>
-                                    <td class="font-medium text-slate-800">{{ $rec->item?->item_name ?? '-' }}</td>
+                                    <td>
+                                        <p class="font-medium text-slate-800">{{ $rec->item?->item_name ?? '-' }}</p>
+                                        <p class="text-[11px] text-slate-500">1 kemasan = {{ angka($packSize) }} satuan</p>
+                                    </td>
                                     <td class="text-center">{{ angka($rec->predicted_demand_30d) }}</td>
                                     <td class="text-center">{{ angka($rec->item?->stock_qty ?? 0) }}</td>
-                                    <td class="text-center font-bold text-brand-700">+{{ angka($rec->recommended_packs) }}</td>
+                                    <td class="text-center">
+                                        <span class="font-bold text-brand-700">+{{ angka($rec->recommended_packs) }} kemasan</span>
+                                        <p class="text-[11px] text-slate-500">({{ angka($recommendedUnits) }} satuan)</p>
+                                    </td>
                                     <td class="text-[11px] text-slate-500">{{ $rec->model_version }}</td>
                                     <td><x-badge :tone="$rec->recommendation_status->tone()">{{ $rec->recommendation_status->label() }}</x-badge></td>
                                     <td class="text-right">
