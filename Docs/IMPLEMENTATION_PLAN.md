@@ -16,7 +16,7 @@ apa yang menjadi pekerjaan berikutnya.
 - [x] Migration seluruh tabel inti + model/relasi + enum status.
 - [x] Seeder data sintetis + perintah `php artisan admin:create`.
 - [x] Format Rupiah dan tanggal Indonesia (`rupiah()`, `tanggal_id()`, `angka()`).
-- [x] 39 test PHPUnit hijau, `npm run build` sukses.
+- [x] 43 test PHPUnit hijau (115 assertion), `npm run build` sukses.
 
 ### Modul bisnis — selesai untuk alur inti
 

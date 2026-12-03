@@ -1,0 +1,3 @@
+Smart POS, tambahkan menu add manual
+Pengiriman, antrean OCR buang
+~XGBoost, OCR~

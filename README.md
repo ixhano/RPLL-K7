@@ -574,8 +574,11 @@ Yang wajib diperhatikan:
 | `Docs/DATABASE_DESIGN.md` | Skema tabel, relasi, unique key, aturan integritas |
 | `Docs/IMPLEMENTATION_PLAN.md` | Status implementasi dan rencana tahap berikutnya |
 | `Docs/OPEN_QUESTIONS.md` | Keputusan yang masih terbuka |
+| `Docs/Laporan_P12_Kelompok7.docx` | Laporan Praktikum 12 (arsitektur perangkat lunak) versi revisi |
+| `Docs/Revisi_User_Persona_Toko_Galon_Sari_Alam.docx` | User persona, user scenario, usability, accessibility versi revisi |
+| `Docs/gambar/` | Diagram arsitektur logis dan C4 container (sumber gambar laporan) |
 | `Docs/UI UX RPLL/` | Mockup acuan desain (9 gambar) |
-| `Docs/referensi/` | Ringkasan arsitektur proyek pembanding (bukan stack proyek ini) |
+| `Docs/referensi/` | Bahan mentah dari luar; lihat `CATATAN-STATUS.md` untuk berkas yang sudah digantikan |
 
 ---
 
