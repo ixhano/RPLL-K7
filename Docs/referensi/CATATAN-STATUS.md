@@ -18,7 +18,7 @@ implementasi).
 ## Perbedaan pokok versi baru
 
 1. Satu pengguna aplikasi (Admin). Driver dan Owner bekerja di luar aplikasi.
-2. Validasi struk manual dengan status `MATCHED` / `NEEDS_REVIEW`; OCR belum terpasang.
+2. Foto struk menjadi bukti manual; OCR dan antrean review tidak termasuk alur MVP.
 3. Rekomendasi restock memakai baseline `baseline-usage-90d-v1`, bukan XGBoost.
 4. Delapan menu, bukan sembilan atau empat belas.
 5. Stack final: Laravel 13, Livewire 4, Tailwind 4, MariaDB 12.

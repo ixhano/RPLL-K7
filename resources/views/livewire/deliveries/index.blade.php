@@ -2,9 +2,9 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <span class="badge-info">Logistik</span>
-            <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">Pengiriman &amp; Validasi Struk</h1>
+            <h1 class="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">Pengiriman &amp; Bukti Struk</h1>
             <p class="muted mt-0.5">
-                Driver melapor via WhatsApp; Admin memasukkan jumlah aktual dan mengunggah foto struk.
+                Nota antar dari Smart POS muncul di sini. Driver melapor lewat lembar tugas/WhatsApp; Admin mencatat jumlah aktual.
             </p>
         </div>
         <button type="button" wire:click="openSchedule" class="btn-primary">
@@ -19,9 +19,45 @@
         </div>
     @endif
 
+    <div class="card">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
+            <div>
+                <h2 class="section-title">Nota Antar Belum Dijadwalkan</h2>
+                <p class="muted mt-0.5">Nota DELIVERY yang sudah lunas akan muncul otomatis setelah dibuat di Smart POS.</p>
+            </div>
+            <span class="badge-info">{{ $deliveryOrders->count() }} nota</span>
+        </div>
+        @if ($deliveryOrders->isEmpty())
+            <p class="px-5 py-4 text-[13px] text-slate-500">Belum ada nota antar yang menunggu penugasan Driver.</p>
+        @else
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>No. Nota</th><th>Pelanggan</th><th>Alamat</th><th>Total</th><th class="text-right">Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($deliveryOrders as $order)
+                            <tr>
+                                <td class="font-semibold text-brand-700">{{ $order->invoice_no }}</td>
+                                <td>{{ $order->customer?->customer_name ?? '—' }}</td>
+                                <td class="max-w-xs truncate">{{ $order->delivery_address ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ rupiah($order->total_amount) }}</td>
+                                <td class="text-right">
+                                    <button type="button" wire:click="openSchedule({{ $order->order_id }})" class="btn-primary btn-sm">
+                                        Tugaskan Driver
+                                    </button>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+
     {{-- Tabs --}}
     <div class="flex flex-wrap items-center gap-2">
-        @foreach (['all' => 'Semua Pengiriman', 'pending' => 'Menunggu Laporan', 'review' => 'Antrean Review OCR'] as $key => $label)
+        @foreach (['all' => 'Semua Pengiriman', 'pending' => 'Menunggu Laporan'] as $key => $label)
             <button type="button" wire:click="setTab('{{ $key }}')"
                 @class([
                     'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition',
@@ -77,8 +113,8 @@
                                     </p>
                                     @if ($latest)
                                         <div class="mt-1.5">
-                                            <x-badge :tone="$latest->validation_status->tone()">
-                                                Struk: {{ $latest->validation_status->label() }}
+                                            <x-badge :tone="$latest->upload_status->tone()">
+                                                Foto: {{ $latest->upload_status->label() }}
                                             </x-badge>
                                         </div>
                                     @endif
@@ -96,7 +132,7 @@
             @if (! $selected)
                 <div class="card">
                     <x-empty-state title="Pilih pengantaran"
-                        description="Klik salah satu pengantaran di kiri untuk mengisi laporan aktual dan memeriksa struk." icon="document" />
+                        description="Klik salah satu pengantaran di kiri untuk mencatat jumlah aktual atau mengelola foto bukti." icon="document" />
                 </div>
             @else
                 <div class="space-y-5">
@@ -200,9 +236,9 @@
                     {{-- Receipts --}}
                     <div class="card">
                         <div class="border-b border-hairline px-5 py-3.5">
-                            <h3 class="section-title">Bukti Struk &amp; Pemeriksaan</h3>
+                            <h3 class="section-title">Foto Bukti Struk</h3>
                             <p class="muted mt-0.5">
-                                Status pengiriman terpisah dari status struk. Foto disimpan pada penyimpanan privat.
+                                Foto bisa dikirim Driver lewat WhatsApp lalu diunggah Admin sekarang atau nanti. Pengantaran tidak perlu menunggu unggahan; OCR dan review otomatis belum dipakai.
                             </p>
                         </div>
 
@@ -212,6 +248,10 @@
                                 <input type="file" wire:model="photo" accept="image/*"
                                     class="block w-full text-[12px] text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-[12px] file:font-semibold file:text-white">
                                 @error('photo') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                                <label class="field-label mt-3">Waktu foto diambil (opsional)</label>
+                                <input type="datetime-local" wire:model="capturedAt" class="field">
+                                @error('capturedAt') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                                <p class="mt-2 text-[11px] text-slate-500">Kalau foto belum diterima, bagian ini boleh dilewati. Buka pengantaran ini lagi untuk mengunggahnya nanti.</p>
                                 <div wire:loading wire:target="photo" class="mt-2 text-[12px] text-slate-500">Mengunggah…</div>
                                 <button type="button" wire:click="uploadReceipt" class="btn-secondary btn-sm mt-3"
                                     wire:loading.attr="disabled">
@@ -237,64 +277,18 @@
                                                     Struk #{{ $receipt->receipt_id }}
                                                 </p>
                                                 <p class="text-[11px] text-slate-500">
-                                                    {{ $receipt->uploaded_at ? tanggal_id($receipt->uploaded_at, true) : 'Belum diunggah' }}
+                                                    Diunggah {{ $receipt->uploaded_at ? tanggal_id($receipt->uploaded_at, true) : '—' }}
                                                 </p>
+                                                @if ($receipt->captured_at)
+                                                    <p class="text-[11px] text-slate-500">Foto diambil {{ tanggal_id($receipt->captured_at, true) }}</p>
+                                                @endif
                                                 <div class="mt-1 flex flex-wrap gap-1.5">
                                                     <x-badge :tone="$receipt->upload_status->tone()">{{ $receipt->upload_status->label() }}</x-badge>
-                                                    <x-badge :tone="$receipt->validation_status->tone()">{{ $receipt->validation_status->label() }}</x-badge>
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <div class="text-right text-[12px]">
-                                            <p class="text-slate-500">Total nota</p>
-                                            <p class="font-semibold text-slate-800">{{ rupiah($selected->order?->total_amount) }}</p>
-                                            @if ($receipt->extracted_total !== null)
-                                                <p class="mt-1 text-slate-500">Hasil baca</p>
-                                                <p class="font-semibold {{ abs((float) $receipt->difference()) < 0.01 ? 'text-emerald-600' : 'text-rose-600' }}">
-                                                    {{ rupiah($receipt->extracted_total) }}
-                                                </p>
-                                            @endif
-                                        </div>
                                     </div>
-
-                                    @if ($receipt->validation_note)
-                                        <p class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-                                            {{ $receipt->validation_note }}
-                                        </p>
-                                    @endif
-
-                                    @if (in_array($receipt->validation_status, [\App\Enums\ValidationStatus::PENDING, \App\Enums\ValidationStatus::PROCESSING], true))
-                                        <div class="mt-3 rounded-lg bg-amber-50 p-3">
-                                            <p class="text-[11px] font-semibold text-amber-800">
-                                                Pemeriksaan baseline (EasyOCR belum terpasang)
-                                            </p>
-                                            <div class="mt-2 flex flex-wrap items-end gap-2">
-                                                <div class="flex-1">
-                                                    <input type="number" step="0.01" wire:model="ocrTotal"
-                                                        class="field" placeholder="Total pada struk">
-                                                    @error('ocrTotal') <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
-                                                </div>
-                                                <button type="button" wire:click="runBaselineCheck({{ $receipt->receipt_id }})"
-                                                    class="btn-primary btn-sm">
-                                                    Jalankan Pemeriksaan
-                                                </button>
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    @if (in_array($receipt->validation_status, [\App\Enums\ValidationStatus::MATCHED, \App\Enums\ValidationStatus::NEEDS_REVIEW], true))
-                                        <div class="mt-3 flex flex-wrap items-end gap-2 border-t border-hairline pt-3">
-                                            <div class="flex-1">
-                                                <input type="text" wire:model="validationNote" class="field"
-                                                    placeholder="Catatan validasi (opsional)">
-                                            </div>
-                                            <button type="button" wire:click="approveReceipt({{ $receipt->receipt_id }})"
-                                                class="btn-primary btn-sm">Setujui</button>
-                                            <button type="button" wire:click="rejectReceipt({{ $receipt->receipt_id }})"
-                                                class="btn-secondary btn-sm">Tolak</button>
-                                        </div>
-                                    @endif
                                 </div>
                             @empty
                                 <p class="py-3 text-center text-[13px] text-slate-400">Belum ada foto struk untuk pengantaran ini.</p>

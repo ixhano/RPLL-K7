@@ -3,6 +3,7 @@
 namespace App\Livewire\Finance;
 
 use App\Models\FinancialJournal;
+use App\Support\FinancialReportPdf;
 use App\Support\XlsxWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
@@ -58,7 +59,12 @@ class Index extends Component
     private function query()
     {
         return FinancialJournal::query()
-            ->with(['salesOrder', 'purchaseOrder', 'defectReport'])
+            ->with([
+                'salesOrder.lines.product',
+                'purchaseOrder.lines.item',
+                'defectReport.item',
+                'defectReport.customer',
+            ])
             ->between($this->from, $this->to)
             ->when($this->type !== 'ALL', fn ($q) => $q->where('journal_type', $this->type));
     }
@@ -80,7 +86,7 @@ class Index extends Component
                 fputcsv($handle, [
                     $row->journal_date?->format('Y-m-d H:i'),
                     $row->journal_type->label(),
-                    $row->description,
+                    $this->journalDescription($row),
                     $this->sourceLabel($row),
                     number_format((float) $row->amount, 2, ',', '.'),
                     number_format($balance, 2, ',', '.'),
@@ -102,7 +108,7 @@ class Index extends Component
             $data[] = [
                 $row->journal_date?->format('Y-m-d H:i'),
                 $row->journal_type->label(),
-                $row->description,
+                $this->journalDescription($row),
                 $this->sourceLabel($row),
                 (float) $row->amount,
                 $balance,
@@ -124,6 +130,39 @@ class Index extends Component
         );
     }
 
+    public function exportPdf(): StreamedResponse
+    {
+        $rows = $this->query()->orderBy('journal_date')->orderBy('journal_id')->get();
+        $balance = 0.0;
+        $data = [];
+
+        foreach ($rows as $row) {
+            $balance += $row->journal_type->sign() * (float) $row->amount;
+            $data[] = [
+                'date' => $row->journal_date?->format('Y-m-d H:i') ?? '-',
+                'type' => $row->journal_type->label(),
+                'description' => $this->journalDescription($row),
+                'source' => $this->sourceLabel($row),
+                'amount' => number_format((float) $row->amount, 2, ',', '.'),
+                'balance' => number_format($balance, 2, ',', '.'),
+            ];
+        }
+
+        $income = (float) $this->query()->income()->sum('amount');
+        $expense = (float) $this->query()->expense()->sum('amount');
+        $content = app(FinancialReportPdf::class)->build($this->from, $this->to, [
+            'income' => $income,
+            'expense' => $expense,
+            'net' => $income - $expense,
+        ], $data);
+
+        return response()->streamDownload(
+            fn () => print $content,
+            'jurnal-'.$this->from.'-'.$this->to.'.pdf',
+            ['Content-Type' => 'application/pdf'],
+        );
+    }
+
     private function sourceLabel(FinancialJournal $journal): string
     {
         return match (true) {
@@ -132,6 +171,40 @@ class Index extends Component
             $journal->defect_report_id !== null => 'Kompensasi #'.$journal->defect_report_id,
             default => '-',
         };
+    }
+
+    private function journalDescription(FinancialJournal $journal): string
+    {
+        if ($journal->salesOrder) {
+            $items = $journal->salesOrder->lines
+                ->map(fn ($line) => ($line->product?->product_name ?? 'Produk').' × '.$line->quantity)
+                ->implode(', ');
+
+            if ($items !== '') {
+                return 'Penjualan: '.$items;
+            }
+        }
+
+        if ($journal->purchaseOrder) {
+            $items = $journal->purchaseOrder->lines
+                ->filter(fn ($line) => $line->qty_received > 0)
+                ->map(fn ($line) => ($line->item?->item_name ?? 'Barang').' × '.$line->qty_received.' kemasan')
+                ->implode(', ');
+
+            if ($items !== '') {
+                return 'Pembelian diterima: '.$items;
+            }
+        }
+
+        if ($journal->defectReport) {
+            $defect = $journal->defectReport;
+            $customer = $defect->customer?->customer_name;
+            $description = 'Kompensasi kerusakan: '.$defect->defect_type.' '.($defect->item?->item_name ?? 'galon 19L');
+
+            return $customer ? $description.' — '.$customer : $description;
+        }
+
+        return $journal->description;
     }
 
     public function render()
@@ -154,6 +227,7 @@ class Index extends Component
             'net' => $income - $expense,
             'runningBalance' => $runningBalance,
             'sourceLabel' => fn (FinancialJournal $j) => $this->sourceLabel($j),
+            'journalDescription' => fn (FinancialJournal $j) => $this->journalDescription($j),
         ]);
     }
 }

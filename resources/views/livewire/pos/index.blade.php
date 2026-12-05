@@ -232,7 +232,7 @@
                             <div class="mt-2 flex flex-wrap gap-1.5">
                                 <button type="button" wire:click="useExactAmount"
                                     class="btn-secondary btn-sm">Uang Pas</button>
-                                @foreach ([50000, 100000, 150000] as $nominal)
+                                @foreach ([5000, 10000, 20000, 50000, 100000] as $nominal)
                                     <button type="button" wire:click="setPaidAmount({{ $nominal }})"
                                         class="btn-secondary btn-sm">{{ rupiah($nominal) }}</button>
                                 @endforeach

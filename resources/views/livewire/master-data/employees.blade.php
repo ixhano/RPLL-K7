@@ -106,7 +106,7 @@
                 </p>
             @endif
 
-            @if ($role === 'ADMIN' || $createAccount)
+            @if ($role === 'ADMIN')
                 <div class="space-y-4 rounded-xl border border-hairline p-4">
                     <p class="text-[13px] font-semibold text-slate-700">Akun Login</p>
 
@@ -128,10 +128,9 @@
                     </div>
                 </div>
             @else
-                <label class="flex items-center gap-2 text-[13px] text-slate-600">
-                    <input type="checkbox" wire:model.live="createAccount" class="size-4 rounded border-slate-300 text-brand-600">
-                    Buat akun login untuk pegawai ini
-                </label>
+                <p class="rounded-lg bg-slate-50 px-3 py-2 text-[12px] text-slate-500">
+                    Driver tidak menggunakan akun login atau aplikasi. Laporan pengantaran disampaikan kepada Admin.
+                </p>
             @endif
         </div>
 

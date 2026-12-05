@@ -32,6 +32,11 @@ class ConfirmDeliveryReport
         return DB::transaction(function () use ($delivery, $status, $admin, $qtyDelivered, $qtyReturned, $reportVia, $notes) {
             /** @var Delivery $locked */
             $locked = Delivery::query()->whereKey($delivery->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->delivery_status === DeliveryStatus::DELIVERED && $status !== DeliveryStatus::DELIVERED) {
+                throw new DomainException('Pengantaran yang sudah berhasil tidak dapat diubah menjadi status gagal atau dijadwalkan ulang.');
+            }
+
             $old = $locked->only(['delivery_status', 'actual_qty_delivered', 'actual_qty_returned']);
 
             $locked->fill([
@@ -70,21 +75,40 @@ class ConfirmDeliveryReport
             return;
         }
 
-        $exists = GallonLedgerEntry::query()->where('delivery_id', $delivery->delivery_id)->exists();
+        $entry = GallonLedgerEntry::query()
+            ->where('delivery_id', $delivery->delivery_id)
+            ->lockForUpdate()
+            ->first();
 
-        if ($exists) {
-            throw new DomainException('Pengantaran ini sudah memiliki entri buku besar galon. Hindari pencatatan ganda.');
-        }
-
-        GallonLedgerEntry::create([
+        $values = [
             'customer_id' => $customerId,
             'delivery_id' => $delivery->delivery_id,
             'order_id' => $delivery->order_id,
-            'entry_date' => now()->toDateString(),
             'qty_delivered' => (int) $delivery->actual_qty_delivered,
             'qty_returned' => (int) ($delivery->actual_qty_returned ?? 0),
             'recorded_by_employee_id' => $admin->employee_id,
             'notes' => 'Otomatis dari laporan pengantaran #'.$delivery->delivery_id,
-        ]);
+        ];
+
+        if ($entry) {
+            $old = $entry->only(['customer_id', 'qty_delivered', 'qty_returned']);
+            $entry->fill($values);
+
+            if ($entry->isDirty()) {
+                $entry->save();
+                AuditLogger::log(
+                    action: 'CORRECT_DELIVERY_LEDGER',
+                    entityType: 'GallonLedgerEntry',
+                    entityId: $entry->ledger_id,
+                    old: $old,
+                    new: $entry->only(['customer_id', 'qty_delivered', 'qty_returned']),
+                    description: 'Mengoreksi jumlah aktual buku besar dari pengantaran #'.$delivery->delivery_id,
+                );
+            }
+
+            return;
+        }
+
+        GallonLedgerEntry::create($values + ['entry_date' => now()->toDateString()]);
     }
 }

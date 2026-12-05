@@ -45,7 +45,7 @@ erDiagram
 | `customers` | `customer_id` | `customer_name`, `phone`, `address`, `customer_type`, `registered_date`, `is_active` |
 | `products` | `product_id` | `product_name`, `unit`, `unit_price`, `is_active` |
 | `suppliers` | `supplier_id` | `supplier_name`, `contact_person`, `phone`, `address`, `lead_time_days`, `is_active` |
-| `supply_items` | `item_id` | `supplier_id` (FK nullable), `item_name`, `item_category`, `pack_size`, `stock_qty`, `reorder_point`, `service_life_days`, `unit_cost`, `is_active` |
+| `supply_items` | `item_id` | `supplier_id` (FK nullable), `item_name`, `item_category`, `pack_size` (satuan dasar per kemasan), `stock_qty` (stok dalam satuan dasar), `reorder_point` (ambang dalam satuan dasar), `service_life_days`, `unit_cost` (biaya perkiraan per satuan dasar), `is_active` |
 
 ### Penjualan
 
@@ -60,7 +60,7 @@ erDiagram
 |---|---|---|
 | `delivery_routes` | `route_id` | `driver_employee_id` (FK), `route_date`, `route_name`, `route_status` |
 | `deliveries` | `delivery_id` | `route_id` (FK cascade), `order_id` (FK), `sequence_no`, `delivery_status`, `assigned_at`, `delivered_at`, `actual_qty_delivered`, `actual_qty_returned`, `report_received_via`, `reported_at`, `notes` |
-| `delivery_receipts` | `receipt_id` | `delivery_id` (FK cascade), `photo_path`, `captured_at`, `upload_status`, `uploaded_at`, `uploaded_by_employee_id` (FK), `validation_status`, `extracted_text`, `extracted_total`, `ocr_confidence`, `validated_at`, `validation_note`, `validated_by_employee_id` (FK), `notes` |
+| `delivery_receipts` | `receipt_id` | `delivery_id` (FK cascade), `photo_path`, `captured_at`, `upload_status`, `uploaded_at`, `uploaded_by_employee_id` (FK), `notes`; kolom `validation_status`, `extracted_text`, `extracted_total`, `ocr_confidence`, `validated_at`, `validation_note`, `validated_by_employee_id` disimpan untuk pengembangan OCR mendatang dan tidak digunakan alur MVP |
 | `gallon_ledger_entries` | `ledger_id` | `customer_id` (FK), `delivery_id` (FK **unique**, nullable), `order_id` (FK nullable), `entry_date`, `qty_delivered`, `qty_returned`, `recorded_by_employee_id` (FK), `notes` |
 | `defect_reports` | `defect_id` | `item_id` (FK), `customer_id` (FK nullable), `recorded_by_employee_id` (FK), `report_date`, `defect_source`, `defect_type`, `quantity`, `action_taken`, `compensation_status`, `compensation_amount`, `compensation_paid_at`, `description` |
 
@@ -69,8 +69,15 @@ erDiagram
 | Tabel | PK | Kolom utama |
 |---|---|---|
 | `purchase_orders` | `po_id` | `po_no` (unique), `supplier_id` (FK), `created_by_employee_id` (FK), `po_date`, `expected_date`, `po_status`, `received_date`, `total_amount`, `notes` |
-| `po_lines` | `id` | `po_id` (FK cascade), `item_id` (FK restrict), `qty_ordered`, `pack_size_snapshot`, `pack_price`, `qty_received` |
+| `po_lines` | `id` | `po_id` (FK cascade), `item_id` (FK restrict), `qty_ordered` (kemasan), `pack_size_snapshot` (satuan dasar/kemasan), `pack_price` (harga per kemasan), `qty_received` (kemasan) |
 | `restock_recommendations` | `recommendation_id` | `item_id` (FK), `purchase_order_id` (FK nullable), `generated_at`, `predicted_demand_30d`, `predicted_filter_life`, `recommended_packs`, `model_version`, `recommendation_status` |
+
+**Cara membaca jumlah persediaan:** `pack_size` adalah isi satu kemasan pembelian dalam satuan
+dasar. `stock_qty`, `reorder_point`, dan prediksi kebutuhan memakai satuan dasar yang sama;
+`unit_cost` adalah biaya perkiraan per satuan dasar. Sebaliknya, `qty_ordered`, `qty_received`,
+dan `recommended_packs` memakai kemasan. Contoh: isi kemasan 500 tutup dan rekomendasi 1 kemasan
+berarti 500 tutup. Jika hasil perhitungan 0, tidak ada rekomendasi yang ditampilkan. Menghitung
+ulang memperbarui rekomendasi pending untuk barang yang sama dan membersihkan duplikat lama.
 
 ### Keuangan & audit
 

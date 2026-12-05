@@ -8,7 +8,7 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <button type="button" wire:click="generateRecommendations" class="btn-secondary">
+            <button type="button" wire:click="generateRecommendations" wire:loading.attr="disabled" wire:target="generateRecommendations" class="btn-secondary">
                 <x-icon name="sparkles" class="size-4" />
                 Hitung Rekomendasi
             </button>
@@ -44,7 +44,7 @@
         <div class="card">
             <div class="border-b border-hairline px-5 py-3.5">
                 <h2 class="section-title">Barang Operasional</h2>
-                <p class="muted mt-0.5">Filter, tutup galon, galon kosong, dan segel</p>
+                <p class="muted mt-0.5">Stok dan batas restock dihitung dalam satuan dasar; ukuran kemasan hanya dipakai saat memesan.</p>
             </div>
 
             @if ($items->isEmpty())
@@ -58,9 +58,9 @@
                                 <th>Barang</th>
                                 <th>Kategori</th>
                                 <th>Supplier</th>
-                                <th class="text-center">Kemasan</th>
-                                <th class="text-center">Stok</th>
-                                <th class="text-center">Reorder</th>
+                                <th class="text-center" title="Jumlah satuan dasar dalam satu kemasan pembelian">Isi per kemasan</th>
+                                <th class="text-center" title="Jumlah barang yang tersedia sekarang dalam satuan dasar">Stok saat ini</th>
+                                <th class="text-center" title="Batas minimum dalam satuan dasar">Batas restock</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
@@ -69,13 +69,13 @@
                                 <tr>
                                     <td>
                                         <p class="font-semibold text-slate-800">{{ $item->item_name }}</p>
-                                        <p class="text-[11px] text-slate-500">{{ rupiah($item->unit_cost) }} / satuan</p>
+                                        <p class="text-[11px] text-slate-500">{{ rupiah($item->unit_cost) }} / {{ $item->baseUnitLabel() }}</p>
                                     </td>
                                     <td class="text-[12px]">{{ $item->item_category }}</td>
                                     <td class="text-[12px]">{{ $item->supplier?->supplier_name ?? '-' }}</td>
-                                    <td class="text-center">{{ angka($item->pack_size) }}</td>
-                                    <td class="text-center font-semibold">{{ angka($item->stock_qty) }}</td>
-                                    <td class="text-center text-slate-500">{{ angka($item->reorder_point) }}</td>
+                                    <td class="text-center">1 kemasan = {{ angka($item->pack_size) }} {{ $item->baseUnitLabel() }}</td>
+                                    <td class="text-center font-semibold">{{ angka($item->stock_qty) }} {{ $item->baseUnitLabel() }}</td>
+                                    <td class="text-center text-slate-500">{{ angka($item->reorder_point) }} {{ $item->baseUnitLabel() }}</td>
                                     <td>
                                         @if ($item->isCritical())
                                             <span class="badge-danger">Perlu Restock</span>
@@ -98,7 +98,7 @@
                 <div>
                     <h2 class="section-title">Rekomendasi Restock</h2>
                     <p class="muted mt-0.5">
-                        Baseline transparan — <strong>belum</strong> memakai model XGBoost terlatih.
+                        Hanya barang yang perlu dipesan yang ditampilkan. Klik hitung lagi untuk memperbarui hasil yang sama; jumlah 0 tidak ditampilkan.
                     </p>
                 </div>
                 <span class="badge-warning">Label: baseline</span>
@@ -106,15 +106,15 @@
 
             @if ($recommendations->isEmpty())
                 <x-empty-state title="Belum ada rekomendasi"
-                    description="Klik Hitung Rekomendasi untuk membuat rekomendasi baseline dari data persediaan." icon="sparkles" />
+                    description="Belum ada barang yang perlu dipesan. Hitung rekomendasi untuk memeriksa kembali kebutuhan stok." icon="sparkles" />
             @else
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Barang</th>
-                                <th class="text-center">Prediksi 30 Hari</th>
-                                <th class="text-center">Stok</th>
+                                <th class="text-center">Prediksi 30 Hari (satuan dasar)</th>
+                                <th class="text-center">Stok (satuan dasar)</th>
                                 <th class="text-center">Rekomendasi Kemasan</th>
                                 <th>Model</th>
                                 <th>Status</th>
@@ -130,13 +130,13 @@
                                 <tr>
                                     <td>
                                         <p class="font-medium text-slate-800">{{ $rec->item?->item_name ?? '-' }}</p>
-                                        <p class="text-[11px] text-slate-500">1 kemasan = {{ angka($packSize) }} satuan</p>
+                                        <p class="text-[11px] text-slate-500">1 kemasan = {{ angka($packSize) }} {{ $rec->item?->baseUnitLabel() ?? 'unit' }}</p>
                                     </td>
-                                    <td class="text-center">{{ angka($rec->predicted_demand_30d) }}</td>
-                                    <td class="text-center">{{ angka($rec->item?->stock_qty ?? 0) }}</td>
+                                    <td class="text-center">{{ angka($rec->predicted_demand_30d) }} {{ $rec->item?->baseUnitLabel() ?? 'unit' }}</td>
+                                    <td class="text-center">{{ angka($rec->item?->stock_qty ?? 0) }} {{ $rec->item?->baseUnitLabel() ?? 'unit' }}</td>
                                     <td class="text-center">
                                         <span class="font-bold text-brand-700">+{{ angka($rec->recommended_packs) }} kemasan</span>
-                                        <p class="text-[11px] text-slate-500">({{ angka($recommendedUnits) }} satuan)</p>
+                                        <p class="text-[11px] text-slate-500">({{ angka($recommendedUnits) }} {{ $rec->item?->baseUnitLabel() ?? 'unit' }})</p>
                                     </td>
                                     <td class="text-[11px] text-slate-500">{{ $rec->model_version }}</td>
                                     <td><x-badge :tone="$rec->recommendation_status->tone()">{{ $rec->recommendation_status->label() }}</x-badge></td>
@@ -144,7 +144,7 @@
                                         @if ($rec->recommendation_status === \App\Enums\RestockStatus::PENDING)
                                             <div class="flex justify-end gap-1.5">
                                                 <button type="button" wire:click="approveRecommendation({{ $rec->recommendation_id }})"
-                                                    class="btn-primary btn-sm">Setujui</button>
+                                                class="btn-primary btn-sm">Setujui &amp; Siapkan PO</button>
                                                 <button type="button" wire:click="rejectRecommendation({{ $rec->recommendation_id }})"
                                                     class="btn-secondary btn-sm">Tolak</button>
                                             </div>
@@ -242,7 +242,7 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="field-label">Supplier</label>
-                    <select wire:model="poSupplierId" class="field">
+                    <select wire:model.live="poSupplierId" class="field" @disabled($sourceRecommendationId)>
                         <option value="">Pilih supplier…</option>
                         @foreach ($suppliers as $supplier)
                             <option value="{{ $supplier->supplier_id }}">{{ $supplier->supplier_name }}</option>
@@ -256,23 +256,41 @@
                 </div>
             </div>
 
+            @if ($sourceRecommendationId && $supplierMessage)
+                <div class="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p class="text-[13px] font-semibold text-emerald-900">Pesan WhatsApp untuk supplier</p>
+                    <textarea wire:model="supplierMessage" rows="3" class="field bg-white"></textarea>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="btn-secondary btn-sm"
+                            x-on:click="navigator.clipboard.writeText($wire.supplierMessage)">Salin pesan</button>
+                        @if ($this->supplierWhatsappUrl())
+                            <a class="btn-secondary btn-sm" href="{{ $this->supplierWhatsappUrl() }}" target="_blank" rel="noopener">Buka WhatsApp</a>
+                        @else
+                            <span class="self-center text-[11px] text-slate-500">Nomor supplier belum diisi; pesan tetap bisa disalin.</span>
+                        @endif
+                    </div>
+                    <p class="text-[11px] text-emerald-800">PO disimpan di aplikasi; pesan WhatsApp hanya disiapkan untuk dikirim manual.</p>
+                </div>
+            @endif
+
             <div>
                 <label class="field-label">Rincian Barang (jumlah kemasan)</label>
+                <p class="mb-2 text-[11px] text-slate-500">Qty dipesan dalam kemasan. Harga awal per kemasan dihitung dari biaya satuan dasar × isi kemasan, lalu dapat disesuaikan.</p>
                 <div class="overflow-hidden rounded-xl border border-hairline">
                     <table class="w-full text-[13px]">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-[10px] uppercase tracking-wide text-slate-400">
                                 <th class="px-3 py-2">Barang</th>
-                                <th class="px-3 py-2 text-center">Kemasan</th>
+                                <th class="px-3 py-2 text-center">Isi per kemasan</th>
                                 <th class="px-3 py-2 text-center">Qty</th>
                                 <th class="px-3 py-2 text-right">Harga/Kemasan</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($items as $item)
-                                <tr class="border-t border-hairline">
+                            @foreach ($poItems as $item)
+                                <tr wire:key="po-item-{{ $item->item_id }}" class="border-t border-hairline">
                                     <td class="px-3 py-2 font-medium text-slate-700">{{ $item->item_name }}</td>
-                                    <td class="px-3 py-2 text-center text-slate-500">{{ angka($item->pack_size) }}</td>
+                                    <td class="px-3 py-2 text-center text-slate-500">{{ angka($item->pack_size) }} {{ $item->baseUnitLabel() }} / kemasan</td>
                                     <td class="px-3 py-2">
                                         <input type="number" min="0" wire:model="poLines.{{ $item->item_id }}.qty"
                                             class="field py-1.5 text-center">
@@ -284,6 +302,11 @@
                                     </td>
                                 </tr>
                             @endforeach
+                            @if (! $poSupplierId)
+                                <tr><td colspan="4" class="px-3 py-5 text-center text-slate-500">Pilih supplier untuk melihat barang yang dipasoknya.</td></tr>
+                            @elseif ($poItems->isEmpty())
+                                <tr><td colspan="4" class="px-3 py-5 text-center text-slate-500">Belum ada barang aktif yang terhubung ke supplier ini.</td></tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>

@@ -76,4 +76,15 @@ class SupplyItem extends Model
     {
         return $this->stock_qty <= $this->reorder_point;
     }
+
+    public function baseUnitLabel(): string
+    {
+        return match ($this->item_category) {
+            'TUTUP' => 'tutup',
+            'FILTER' => 'filter',
+            'GALON' => 'galon',
+            'SEGEL' => 'segel',
+            default => 'unit',
+        };
+    }
 }

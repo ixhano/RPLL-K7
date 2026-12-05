@@ -35,9 +35,6 @@ class Employees extends Component
 
     public bool $is_active = true;
 
-    // Akun login hanya untuk Admin
-    public bool $createAccount = false;
-
     public string $username = '';
 
     public string $password = '';
@@ -47,9 +44,17 @@ class Employees extends Component
         $this->resetPage();
     }
 
+    public function updatedRole(string $role): void
+    {
+        if ($role !== 'ADMIN') {
+            $this->username = '';
+            $this->password = '';
+        }
+    }
+
     public function create(): void
     {
-        $this->reset(['editingId', 'employee_name', 'phone', 'username', 'password', 'createAccount']);
+        $this->reset(['editingId', 'employee_name', 'phone', 'username', 'password']);
         $this->role = 'DRIVER';
         $this->is_active = true;
         $this->resetValidation();
@@ -65,7 +70,6 @@ class Employees extends Component
         $this->role = $employee->role->value;
         $this->phone = $employee->phone ?? '';
         $this->is_active = $employee->is_active;
-        $this->createAccount = $employee->user !== null;
         $this->username = $employee->user->username ?? '';
         $this->password = '';
 
@@ -83,7 +87,7 @@ class Employees extends Component
         ];
 
         $isAdmin = $this->role === 'ADMIN';
-        $accountRequired = $isAdmin || $this->createAccount;
+        $accountRequired = $isAdmin;
 
         if ($accountRequired) {
             $rules['username'] = [
@@ -96,10 +100,6 @@ class Employees extends Component
         }
 
         $data = $this->validate($rules);
-
-        if (! $isAdmin) {
-            $this->createAccount = false;
-        }
 
         $employee = $this->editingId
             ? Employee::query()->findOrFail($this->editingId)
@@ -128,6 +128,8 @@ class Employees extends Component
             }
 
             $account->save();
+        } elseif ($employee->user) {
+            $employee->user->delete();
         }
 
         $this->showModal = false;

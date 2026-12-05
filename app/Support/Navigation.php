@@ -3,9 +3,7 @@
 namespace App\Support;
 
 use App\Enums\DeliveryStatus;
-use App\Enums\ValidationStatus;
 use App\Models\Delivery;
-use App\Models\DeliveryReceipt;
 
 /**
  * Definisi menu sidebar.
@@ -34,11 +32,11 @@ class Navigation
                 'active' => 'pos.*',
             ],
             [
-                'label' => 'Pengiriman & Validasi Struk',
+                'label' => 'Pengiriman',
                 'route' => 'deliveries.index',
                 'icon' => 'truck',
                 'active' => 'deliveries.*',
-                'badge' => self::receiptsNeedingReview(),
+                'badge' => self::pendingDeliveries(),
             ],
             [
                 'label' => 'Buku Besar Galon',
@@ -71,16 +69,6 @@ class Navigation
                 'active' => 'audit.*',
             ],
         ];
-    }
-
-    /**
-     * Jumlah struk yang menunggu keputusan Admin (badge pada menu pengiriman).
-     */
-    public static function receiptsNeedingReview(): int
-    {
-        return DeliveryReceipt::query()
-            ->where('validation_status', ValidationStatus::NEEDS_REVIEW)
-            ->count();
     }
 
     /**

@@ -27,14 +27,29 @@ class GenerateRestockRecommendations
     public function handle(): Collection
     {
         return DB::transaction(function () {
-            $items = SupplyItem::query()->active()->get();
+            // Kunci item agar klik Generate yang datang bersamaan tetap memperbarui,
+            // bukan menggandakan, rekomendasi pending per item.
+            $items = SupplyItem::query()->active()->orderBy('item_id')->lockForUpdate()->get();
+            $pendingByItem = RestockRecommendation::query()
+                ->pending()
+                ->whereNull('purchase_order_id')
+                ->orderByDesc('recommendation_id')
+                ->get()
+                ->groupBy('item_id');
             $results = collect();
 
             foreach ($items as $item) {
                 $predicted = $this->predictDemand($item);
                 $recommendedPacks = $this->recommendedPacks($predicted, $item->stock_qty, max(1, $item->pack_size));
+                $existing = $pendingByItem->get($item->item_id, collect())->values();
 
-                $recommendation = RestockRecommendation::create([
+                if ($recommendedPacks === 0) {
+                    $existing->each->delete();
+
+                    continue;
+                }
+
+                $values = [
                     'item_id' => $item->item_id,
                     'purchase_order_id' => null,
                     'generated_at' => now(),
@@ -43,9 +58,25 @@ class GenerateRestockRecommendations
                     'recommended_packs' => $recommendedPacks,
                     'model_version' => self::MODEL_VERSION,
                     'recommendation_status' => RestockStatus::PENDING,
-                ]);
+                ];
+
+                $recommendation = $existing->first();
+                if ($recommendation) {
+                    $recommendation->update($values);
+                    $existing->skip(1)->each->delete();
+                } else {
+                    $recommendation = RestockRecommendation::create($values);
+                }
 
                 $results->push($recommendation);
+            }
+
+            $activeItemIds = $items->modelKeys();
+            $stalePending = RestockRecommendation::query()->pending()->whereNull('purchase_order_id');
+            if ($activeItemIds === []) {
+                $stalePending->delete();
+            } else {
+                $stalePending->whereNotIn('item_id', $activeItemIds)->delete();
             }
 
             AuditLogger::log(
@@ -53,11 +84,11 @@ class GenerateRestockRecommendations
                 entityType: 'RestockRecommendation',
                 entityId: null,
                 new: ['count' => $results->count(), 'model_version' => self::MODEL_VERSION],
-                description: 'Menghasilkan '.$results->count().' rekomendasi restock baseline',
+                description: 'Membuat atau memperbarui '.$results->count().' rekomendasi restock baseline',
             );
 
             return $results;
-        });
+        }, 3);
     }
 
     public function recommendedPacks(int $predictedDemand30d, int $stockQty, int $packSize): int

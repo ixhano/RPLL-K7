@@ -72,17 +72,17 @@
 
         <div class="card card-pad">
             <div class="flex items-start justify-between">
-                <p class="stat-label">Struk OCR Perlu Review</p>
+                <p class="stat-label">Pengiriman Menunggu Laporan</p>
                 <span class="flex size-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                     <x-icon name="photo" class="size-5" />
                 </span>
             </div>
-            <p class="stat-value">{{ angka($ocrReview) }} <span class="text-base font-semibold text-slate-400">Struk</span></p>
+            <p class="stat-value">{{ angka($pendingDeliveries) }} <span class="text-base font-semibold text-slate-400">Tugas</span></p>
             <div class="mt-3">
-                @if ($ocrReview > 0)
-                    <a href="{{ route('deliveries.index') }}" wire:navigate class="badge-danger">Perlu validasi segera</a>
+                @if ($pendingDeliveries > 0)
+                    <a href="{{ route('deliveries.index') }}" wire:navigate class="badge-danger">Perlu dicatat Admin</a>
                 @else
-                    <span class="badge-success">Semua struk tervalidasi</span>
+                    <span class="badge-success">Tidak ada laporan tertunda</span>
                 @endif
             </div>
         </div>
@@ -143,7 +143,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
                 <div>
                     <h2 class="section-title">Pengiriman Aktif &amp; Laporan Driver</h2>
-                    <p class="muted mt-0.5">Klik pengiriman untuk melihat detail nota atau validasi struk</p>
+                    <p class="muted mt-0.5">Klik pengiriman untuk melihat nota, laporan aktual, atau foto bukti</p>
                 </div>
                 <a href="{{ route('deliveries.index') }}" wire:navigate class="btn-secondary btn-sm">
                     Lihat semua
@@ -164,7 +164,7 @@
                                 <th>Pelanggan</th>
                                 <th>Driver</th>
                                 <th>Status Kirim</th>
-                                <th>Status Struk</th>
+                                <th>Bukti Foto</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -202,7 +202,7 @@
                                     </td>
                                     <td>
                                         @if ($latestReceipt)
-                                            <x-badge :tone="$latestReceipt->validation_status->tone()">{{ $latestReceipt->validation_status->label() }}</x-badge>
+                                            <x-badge :tone="$latestReceipt->upload_status->tone()">{{ $latestReceipt->upload_status->label() }}</x-badge>
                                         @else
                                             <span class="badge-neutral">Belum ada foto</span>
                                         @endif

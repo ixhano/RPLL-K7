@@ -63,4 +63,17 @@ class RestockRecommendation extends Model
                 ->groupBy('item_id');
         });
     }
+
+    public function scopeLatestPendingPerItem(Builder $query): Builder
+    {
+        return $query
+            ->pending()
+            ->whereNull('purchase_order_id')
+            ->where('recommended_packs', '>', 0)
+            ->whereIn('recommendation_id', function ($sub) {
+                $sub->selectRaw('MAX(recommendation_id)')
+                    ->from('restock_recommendations')
+                    ->groupBy('item_id');
+            });
+    }
 }

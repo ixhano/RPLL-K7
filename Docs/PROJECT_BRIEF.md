@@ -39,17 +39,17 @@ Tidak ada role Kasir terpisah, aplikasi Driver, sinkronisasi offline, atau dashb
 
 ## Menu aplikasi (8 menu)
 
-1. **Dashboard** — ringkasan penjualan, galon beredar, pengiriman tertunda, struk perlu review, arus kas.
+1. **Dashboard** — ringkasan penjualan, galon beredar, laporan pengiriman tertunda, arus kas.
 2. **Smart POS** — transaksi DIRECT/DELIVERY, harga snapshot, lunas saat checkout. Walk-in selalu
    tanpa pelanggan (pilihan pelanggan dikunci); pesanan antar wajib memakai pelanggan terdaftar.
-3. **Pengiriman & Validasi Struk** — jadwal rute, laporan aktual driver, unggah foto struk, pemeriksaan.
+3. **Pengiriman** — antrean nota antar, jadwal rute, pencatatan jumlah aktual dari Driver, dan foto bukti.
 4. **Buku Besar Galon** — saldo pelanggan, riwayat keluar/kembali, laporan kerusakan & kompensasi.
 5. **Persediaan & Restock** — stok barang operasional, rekomendasi restock, purchase order & penerimaan.
-6. **Laporan Keuangan** — jurnal pemasukan/pengeluaran, filter periode, ekspor CSV/XLSX.
+6. **Laporan Keuangan** — jurnal pemasukan/pengeluaran, filter periode, ekspor CSV, Excel (XLSX), dan PDF untuk Owner.
 7. **Master Data** — pelanggan, produk, pegawai & akun, supplier, barang operasional.
 8. **Audit Log** — jejak aktivitas penting, append-only.
 
-Menu "Delivery & Fleet" yang ada pada mockup **digabung** ke "Pengiriman & Validasi Struk",
+Menu "Delivery & Fleet" yang ada pada mockup **digabung** ke "Pengiriman",
 sehingga jumlah menu 8, bukan 9 atau 14.
 
 ## Aturan bisnis wajib
@@ -79,9 +79,17 @@ sehingga jumlah menu 8, bukan 9 atau 14.
   belum diunggah.
 - Satu pengantaran boleh memiliki banyak foto struk (misalnya foto ulang). Foto disimpan pada
   penyimpanan privat, tanpa URL publik terbuka.
+- Driver menerima lembar tugas dan melaporkan jumlah diserahkan/kembali lewat WhatsApp. Driver
+  tidak perlu login atau menggunakan aplikasi di lapangan.
+- Admin boleh mengunggah foto bukti saat itu juga atau setelah Driver kembali. Pengiriman tidak
+  menunggu unggahan foto.
+- Pemeriksaan OCR dan antrean review struk tidak termasuk MVP; data terkait yang masih ada di
+  skema disimpan sebagai ruang pengembangan lanjutan.
 
 **Kerusakan**
 - Sumber kerusakan: internal, laporan pelanggan, atau temuan saat pengembalian.
+- Laporan kerusakan hanya mencatat galon kosong 19 liter; contoh jenisnya bocor, retak, pecah,
+  atau jenis lain yang ditulis Admin. Pelanggan yang terkait dapat dicatat bila diketahui.
 - Kerusakan internal **tidak** dibebankan ke pelanggan (customer_id dipaksa null).
 - Jurnal pemasukan kompensasi hanya dibuat setelah kompensasi benar-benar dibayar.
 
@@ -89,10 +97,15 @@ sehingga jumlah menu 8, bukan 9 atau 14.
 - Satu PO ditujukan ke satu supplier.
 - Pengeluaran dan penambahan stok terjadi saat **barang diterima**, bukan saat PO dibuat.
 - Stok disimpan dalam satuan dasar; kuantitas PO dicatat dalam jumlah kemasan.
+- `pack_size` menyimpan jumlah satuan dasar per kemasan; `stock_qty` dan `reorder_point` sama-sama
+  memakai satuan dasar; `unit_cost` adalah biaya per satuan dasar; harga PO disimpan per kemasan.
 - Penambahan stok = `qty_received × pack_size_snapshot` (snapshot, bukan pack size terkini).
 
 **Restock**
 - Rumus kemasan: `max(0, ceil((predicted_demand_30d − stock_qty) / pack_size))`.
+- Prediksi dan stok memakai satuan dasar; hasil rekomendasi memakai kemasan pembelian. Hasil 0
+  berarti tidak perlu dipesan dan tidak dibuat sebagai rekomendasi. Hitung ulang memperbarui
+  rekomendasi pending yang sama per barang, bukan menambah duplikat.
 - Baseline saat ini memakai rata-rata penerimaan PO 90 hari terakhir sebagai proksi pemakaian;
   bila tidak ada riwayat, dipakai `max(reorder_point × 2, pack_size)`.
 - **Jangan mengklaim XGBoost.** Hasil selalu berlabel `baseline-usage-90d-v1`.
@@ -110,14 +123,14 @@ sehingga jumlah menu 8, bukan 9 atau 14.
 1. Admin login.
 2. Admin mengelola master data (pelanggan, produk, pegawai, supplier, barang).
 3. Admin mencatat order DIRECT/DELIVERY di Smart POS → nota lunas + jurnal pemasukan.
-4. Untuk DELIVERY, Admin menjadwalkan rute dan menetapkan Driver.
-5. Driver mengantar, mencatat jumlah aktual, memotret struk, melapor via WhatsApp.
+4. Nota DELIVERY yang sudah lunas muncul di antrean Pengiriman; Admin menjadwalkan rute dan menetapkan Driver.
+5. Driver menjalankan lembar tugas, mencatat jumlah aktual diserahkan dan dikembalikan, lalu melapor via WhatsApp.
 6. Admin memasukkan laporan aktual → status pengantaran berubah; bila berhasil, satu entri buku
    besar galon terbentuk.
-7. Admin mengunggah foto struk → pemeriksaan total → `MATCHED` atau `NEEDS_REVIEW` → Admin
-   menyetujui/menolak.
+7. Admin mengunggah foto bukti saat tersedia; langkah ini dapat dilakukan kemudian dan tidak
+   menghambat pengantaran.
 8. Admin mencatat kerusakan/kompensasi, membuat PO, menerima barang (stok + jurnal pengeluaran),
-   lalu mengekspor laporan untuk Owner.
+   lalu mengekspor laporan PDF, Excel, atau CSV untuk Owner.
 
 ## Kesalahan yang harus dihindari
 

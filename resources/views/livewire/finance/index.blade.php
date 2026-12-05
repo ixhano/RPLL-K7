@@ -14,6 +14,10 @@
                 <x-icon name="download" class="size-4" />
                 Export XLSX
             </button>
+            <button type="button" wire:click="exportPdf" class="btn-secondary">
+                <x-icon name="download" class="size-4" />
+                Export PDF
+            </button>
         </div>
     </div>
 
@@ -79,7 +83,7 @@
                             <tr>
                                 <td class="whitespace-nowrap">{{ tanggal_id($journal->journal_date, true) }}</td>
                                 <td class="text-[12px] font-medium text-brand-700">{{ $sourceLabel($journal) }}</td>
-                                <td class="max-w-xs truncate">{{ $journal->description }}</td>
+                                <td class="max-w-xs truncate" title="{{ $journalDescription($journal) }}">{{ $journalDescription($journal) }}</td>
                                 <td>
                                     <x-badge :tone="$journal->journal_type->tone()">{{ $journal->journal_type->label() }}</x-badge>
                                 </td>
@@ -104,6 +108,6 @@
 
     <p class="text-[12px] text-slate-400">
         Catatan: setiap jurnal hanya memiliki satu sumber bisnis (nota, PO, atau kompensasi) sehingga peristiwa yang sama
-        tidak dapat dijurnal dua kali. Export PDF dapat dilakukan melalui dialog cetak peramban pada halaman ini.
+        tidak dapat dijurnal dua kali. Ekspor mengikuti periode dan tipe jurnal yang dipilih.
     </p>
 </div>

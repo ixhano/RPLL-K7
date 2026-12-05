@@ -7,7 +7,7 @@
                 Saldo galon dihitung dari total diserahkan dikurangi total kembali, bukan nilai tersimpan.
             </p>
         </div>
-        <button type="button" wire:click="openDefect" class="btn-primary">
+        <button type="button" wire:click="openDefect" class="btn-primary" @disabled(! $gallon19LiterItem)>
             <x-icon name="plus" class="size-4" />
             Catat Kerusakan
         </button>
@@ -22,6 +22,12 @@
     @error('compensation')
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ $message }}</div>
     @enderror
+
+    @if (! $gallon19LiterItem)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Catatan kerusakan membutuhkan satu barang aktif kategori Galon dengan nama yang mencantumkan 19L. Tambahkan atau aktifkan barang tersebut di Master Data.
+        </div>
+    @endif
 
     {{-- KPIs --}}
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -115,12 +121,12 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
             <div>
                 <h2 class="section-title">Laporan Kerusakan</h2>
-                <p class="muted mt-0.5">Jurnal pemasukan kompensasi hanya dibuat setelah kompensasi dibayar</p>
+            <p class="muted mt-0.5">Kerusakan dicatat untuk galon kosong 19 liter. Jurnal kompensasi hanya dibuat setelah dibayar.</p>
             </div>
         </div>
 
         @if ($defects->isEmpty())
-            <x-empty-state title="Belum ada laporan kerusakan" description="Catat galon bocor, filter rusak, atau temuan saat pengembalian." icon="warning" />
+            <x-empty-state title="Belum ada laporan kerusakan" description="Catat galon kosong 19 liter yang bocor, retak, pecah, atau rusak." icon="warning" />
         @else
             <div class="table-wrap">
                 <table class="data-table">
@@ -128,6 +134,7 @@
                         <tr>
                             <th>Tanggal</th>
                             <th>Barang</th>
+                            <th>Pelanggan</th>
                             <th>Sumber</th>
                             <th class="text-center">Qty</th>
                             <th class="text-right">Kompensasi</th>
@@ -143,6 +150,7 @@
                                     <p class="font-medium text-slate-800">{{ $defect->item?->item_name ?? '-' }}</p>
                                     <p class="text-[11px] text-slate-500">{{ $defect->defect_type }}</p>
                                 </td>
+                                <td class="font-medium text-slate-700">{{ $defect->customer?->customer_name ?? '—' }}</td>
                                 <td class="text-[12px]">{{ $defect->defect_source->label() }}</td>
                                 <td class="text-center font-semibold">{{ $defect->quantity }}</td>
                                 <td class="text-right font-semibold">{{ rupiah($defect->compensation_amount) }}</td>
@@ -151,40 +159,40 @@
                                         {{ $defect->compensation_status->label() }}
                                     </x-badge>
                                 </td>
-                                <td class="text-right">
-                                    @if ($defect->compensation_status === \App\Enums\CompensationStatus::PENDING)
-                                        <button type="button"
-                                            wire:click="markCompensationPaid({{ $defect->defect_id }})"
-                                            class="btn-primary btn-sm">
-                                            Tandai Dibayar
-                                        </button>
-                                    @elseif ($defect->journal)
-                                        <span class="badge-success">Jurnal dibuat</span>
-                                    @else
-                                        <span class="text-[11px] text-slate-400">—</span>
-                                    @endif
+                                <td>
+                                    <div class="flex flex-wrap justify-end gap-1.5">
+                                        <button type="button" wire:click="editDefect({{ $defect->defect_id }})" class="btn-secondary btn-sm">Ubah</button>
+                                        @if ($defect->compensation_status === \App\Enums\CompensationStatus::PAID || $defect->journal)
+                                            <button type="button" class="btn-ghost btn-sm text-slate-400" disabled title="Tidak dapat dihapus karena sudah tercatat di jurnal">Hapus</button>
+                                        @else
+                                            <button type="button" wire:confirm="Hapus laporan kerusakan ini?" wire:click="deleteDefect({{ $defect->defect_id }})" class="btn-ghost btn-sm text-rose-600">Hapus</button>
+                                        @endif
+                                        @if ($defect->compensation_status === \App\Enums\CompensationStatus::PENDING)
+                                            <button type="button" wire:click="markCompensationPaid({{ $defect->defect_id }})" class="btn-primary btn-sm">Tandai Dibayar</button>
+                                        @elseif ($defect->journal)
+                                            <span class="badge-success">Jurnal dibuat</span>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+            <div class="border-t border-hairline px-5 py-3">
+                {{ $defects->links() }}
+            </div>
         @endif
     </div>
 
     {{-- Defect modal --}}
-    <x-modal name="showDefectModal" title="Catat Laporan Kerusakan">
+    <x-modal name="showDefectModal" :title="$editingDefectId ? 'Ubah Laporan Kerusakan' : 'Catat Laporan Kerusakan'">
         <div class="space-y-4">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="field-label">Barang</label>
-                    <select wire:model="itemId" class="field">
-                        <option value="">Pilih barang…</option>
-                        @foreach ($items as $item)
-                            <option value="{{ $item->item_id }}">{{ $item->item_name }}</option>
-                        @endforeach
-                    </select>
-                    @error('itemId') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                    <div class="field bg-slate-50 text-slate-600">{{ $defectItemName }}</div>
+                    @error('defectItemName') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label class="field-label">Sumber Kerusakan</label>
@@ -194,6 +202,12 @@
                         @endforeach
                     </select>
                 </div>
+            </div>
+
+            <div>
+                <label class="field-label">Tanggal Laporan</label>
+                <input type="date" wire:model="reportDate" class="field">
+                @error('reportDate') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
             </div>
 
             @if ($defectSource !== 'INTERNAL')
@@ -215,8 +229,19 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="field-label">Jenis Kerusakan</label>
-                    <input type="text" wire:model="defectType" class="field" placeholder="Bocor, retak, tutup patah">
+                    <select wire:model="defectType" class="field">
+                        <option value="">Pilih jenis kerusakan…</option>
+                        <option value="BOCOR">Bocor</option>
+                        <option value="RETAK">Retak</option>
+                        <option value="PECAH">Pecah</option>
+                        <option value="LEHER_RUSAK">Leher galon rusak</option>
+                        <option value="OTHER">Lainnya</option>
+                    </select>
                     @error('defectType') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                    @if ($defectType === 'OTHER')
+                        <input type="text" wire:model="customDefectType" class="field mt-2" placeholder="Tuliskan jenis kerusakan">
+                        @error('customDefectType') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                    @endif
                 </div>
                 <div>
                     <label class="field-label">Jumlah</label>
@@ -227,24 +252,41 @@
 
             <div>
                 <label class="field-label">Tindakan</label>
-                <input type="text" wire:model="actionTaken" class="field" placeholder="Ganti rugi, afkir, perbaikan">
+                <select wire:model="actionTaken" class="field">
+                    <option value="">Pilih tindakan…</option>
+                    <option value="GANTI_RUGI">Ganti rugi</option>
+                    <option value="AFKIR">Afkir</option>
+                    <option value="PERBAIKAN">Perbaikan</option>
+                    <option value="OTHER">Lainnya</option>
+                </select>
+                @error('actionTaken') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                @if ($actionTaken === 'OTHER')
+                    <input type="text" wire:model="customActionTaken" class="field mt-2" placeholder="Tuliskan tindakan">
+                    @error('customActionTaken') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                @endif
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label class="field-label">Status Kompensasi</label>
-                    <select wire:model.live="compensationStatus" class="field">
-                        @foreach (\App\Enums\CompensationStatus::options() as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
+            @if ($compensationLocked)
+                <div class="rounded-lg bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
+                    Kompensasi sudah dibayar atau masuk jurnal keuangan, jadi status dan nominalnya dikunci. Data kerusakannya masih dapat diperbaiki.
                 </div>
-                <div>
-                    <label class="field-label">Nominal Kompensasi</label>
-                    <input type="number" min="0" step="500" wire:model="compensationAmount" class="field">
-                    @error('compensationAmount') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+            @else
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="field-label">Status Kompensasi</label>
+                        <select wire:model.live="compensationStatus" class="field">
+                            @foreach (\App\Enums\CompensationStatus::options() as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label">Nominal Kompensasi</label>
+                        <input type="number" min="0" step="500" wire:model="compensationAmount" class="field">
+                        @error('compensationAmount') <p class="mt-1.5 text-[12px] text-rose-600">{{ $message }}</p> @enderror
+                    </div>
                 </div>
-            </div>
+            @endif
 
             <div>
                 <label class="field-label">Deskripsi</label>
@@ -260,7 +302,7 @@
 
         <x-slot:footer>
             <button type="button" class="btn-secondary" wire:click="$set('showDefectModal', false)">Batal</button>
-            <button type="button" class="btn-primary" wire:click="saveDefect">Simpan</button>
+            <button type="button" class="btn-primary" wire:click="saveDefect">{{ $editingDefectId ? 'Simpan Perubahan' : 'Simpan' }}</button>
         </x-slot:footer>
     </x-modal>
 </div>

@@ -14,13 +14,16 @@ use App\Models\DeliveryReceipt;
 use App\Models\DeliveryRoute;
 use App\Models\Employee;
 use App\Models\SalesOrder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
-#[Title('Pengiriman & Validasi Struk')]
+#[Title('Pengiriman & Bukti Struk')]
 class Index extends Component
 {
     use WithFileUploads;
@@ -54,9 +57,7 @@ class Index extends Component
     // Receipt upload
     public $photo = null;
 
-    public string $ocrTotal = '';
-
-    public string $validationNote = '';
+    public string $capturedAt = '';
 
     public function mount(): void
     {
@@ -66,12 +67,13 @@ class Index extends Component
 
     public function setTab(string $tab): void
     {
-        $this->tab = $tab;
+        $this->tab = in_array($tab, ['all', 'pending'], true) ? $tab : 'all';
     }
 
-    public function openSchedule(): void
+    public function openSchedule(?int $orderId = null): void
     {
         $this->reset(['scheduleOrderId', 'scheduleDriverId']);
+        $this->scheduleOrderId = $orderId;
         $this->scheduleDate = now()->toDateString();
         $this->scheduleName = 'Rute '.now()->format('d/m');
         $this->resetValidation();
@@ -82,7 +84,7 @@ class Index extends Component
     {
         $this->validate([
             'scheduleOrderId' => ['required', 'integer', 'exists:sales_orders,order_id'],
-            'scheduleDriverId' => ['required', 'integer', 'exists:employees,employee_id'],
+            'scheduleDriverId' => ['required', 'integer', Rule::exists('employees', 'employee_id')->where('role', 'DRIVER')->where('is_active', true)],
             'scheduleDate' => ['required', 'date'],
             'scheduleName' => ['required', 'string', 'max:120'],
         ]);
@@ -95,38 +97,48 @@ class Index extends Component
             return;
         }
 
-        if ($order->deliveries()->where('delivery_status', DeliveryStatus::DELIVERED)->exists()) {
-            $this->addError('scheduleOrderId', 'Nota ini sudah pernah berhasil dikirim.');
+        if (! $order->isPaid()) {
+            $this->addError('scheduleOrderId', 'Nota harus lunas sebelum dijadwalkan.');
 
             return;
         }
 
-        $route = DeliveryRoute::query()->firstOrCreate(
-            [
-                'driver_employee_id' => $this->scheduleDriverId,
-                'route_date' => $this->scheduleDate,
-                'route_name' => $this->scheduleName,
-            ],
-            ['route_status' => 'PLANNED'],
-        );
+        if ($order->deliveries()->whereIn('delivery_status', [DeliveryStatus::ASSIGNED, DeliveryStatus::DELIVERED])->exists()) {
+            $this->addError('scheduleOrderId', 'Nota ini sudah memiliki pengantaran yang aktif atau berhasil.');
 
-        $sequence = (int) $route->deliveries()->max('sequence_no') + 1;
+            return;
+        }
 
-        $delivery = Delivery::create([
-            'route_id' => $route->route_id,
-            'order_id' => $order->order_id,
-            'sequence_no' => $sequence,
-            'delivery_status' => DeliveryStatus::ASSIGNED,
-            'assigned_at' => now(),
-        ]);
+        $delivery = DB::transaction(function () use ($order) {
+            $route = DeliveryRoute::query()->firstOrCreate(
+                [
+                    'driver_employee_id' => $this->scheduleDriverId,
+                    'route_date' => $this->scheduleDate,
+                    'route_name' => $this->scheduleName,
+                ],
+                ['route_status' => 'PLANNED'],
+            );
 
-        AuditLogger::log(
-            action: 'CREATE_DELIVERY',
-            entityType: 'Delivery',
-            entityId: $delivery->delivery_id,
-            new: ['order_id' => $order->order_id, 'route_id' => $route->route_id],
-            description: 'Menjadwalkan pengantaran untuk '.$order->invoice_no,
-        );
+            $sequence = (int) $route->deliveries()->max('sequence_no') + 1;
+
+            $delivery = Delivery::create([
+                'route_id' => $route->route_id,
+                'order_id' => $order->order_id,
+                'sequence_no' => $sequence,
+                'delivery_status' => DeliveryStatus::ASSIGNED,
+                'assigned_at' => now(),
+            ]);
+
+            AuditLogger::log(
+                action: 'CREATE_DELIVERY',
+                entityType: 'Delivery',
+                entityId: $delivery->delivery_id,
+                new: ['order_id' => $order->order_id, 'route_id' => $route->route_id],
+                description: 'Menjadwalkan pengantaran untuk '.$order->invoice_no,
+            );
+
+            return $delivery;
+        });
 
         $this->showScheduleModal = false;
         $this->selectedDeliveryId = $delivery->delivery_id;
@@ -139,7 +151,7 @@ class Index extends Component
         $delivery = Delivery::query()->with('order')->findOrFail($deliveryId);
         $this->selectedDeliveryId = $delivery->delivery_id;
         $this->fillReportForm($delivery);
-        $this->reset(['photo', 'ocrTotal', 'validationNote']);
+        $this->reset(['photo', 'capturedAt']);
         $this->resetValidation();
     }
 
@@ -189,6 +201,7 @@ class Index extends Component
         $this->validate([
             'selectedDeliveryId' => ['required', 'integer', 'exists:deliveries,delivery_id'],
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'capturedAt' => ['nullable', 'date'],
         ]);
 
         $path = $this->photo->store('receipts', 'local');
@@ -196,93 +209,15 @@ class Index extends Component
         DeliveryReceipt::create([
             'delivery_id' => $this->selectedDeliveryId,
             'photo_path' => $path,
-            'captured_at' => now(),
+            'captured_at' => $this->capturedAt !== '' ? Carbon::parse($this->capturedAt) : null,
             'upload_status' => UploadStatus::UPLOADED,
             'uploaded_at' => now(),
             'uploaded_by_employee_id' => auth()->user()->employee_id,
             'validation_status' => ValidationStatus::PENDING,
         ]);
 
-        $this->reset('photo');
-        session()->flash('status', 'Foto struk tersimpan pada penyimpanan privat dan menunggu pemeriksaan.');
-    }
-
-    public function runBaselineCheck(int $receiptId): void
-    {
-        $receipt = DeliveryReceipt::query()->with('delivery.order')->findOrFail($receiptId);
-
-        $this->validate([
-            'ocrTotal' => ['required', 'numeric', 'min:0'],
-        ], [], ['ocrTotal' => 'total hasil pembacaan']);
-
-        $orderTotal = (float) $receipt->delivery->order->total_amount;
-        $extracted = (float) $this->ocrTotal;
-
-        $receipt->fill([
-            'extracted_total' => $extracted,
-            'extracted_text' => 'Baseline pemeriksaan manual — EasyOCR belum terpasang.',
-            'ocr_confidence' => null,
-            'validation_status' => abs($extracted - $orderTotal) < 0.01
-                ? ValidationStatus::MATCHED
-                : ValidationStatus::NEEDS_REVIEW,
-        ])->save();
-
-        AuditLogger::log(
-            action: 'OCR_BASELINE_CHECK',
-            entityType: 'DeliveryReceipt',
-            entityId: $receipt->receipt_id,
-            new: ['extracted_total' => $extracted, 'status' => $receipt->validation_status->value],
-            description: 'Pemeriksaan baseline struk #'.$receipt->receipt_id,
-        );
-
-        $this->reset('ocrTotal');
-        session()->flash('status', 'Pemeriksaan baseline selesai: '.$receipt->validation_status->label().'.');
-    }
-
-    public function approveReceipt(int $receiptId): void
-    {
-        $receipt = DeliveryReceipt::query()->findOrFail($receiptId);
-
-        $receipt->fill([
-            'validation_status' => ValidationStatus::APPROVED,
-            'validated_at' => now(),
-            'validated_by_employee_id' => auth()->user()->employee_id,
-            'validation_note' => $this->validationNote !== '' ? $this->validationNote : 'Disetujui Admin.',
-        ])->save();
-
-        AuditLogger::log(
-            action: 'APPROVE_RECEIPT',
-            entityType: 'DeliveryReceipt',
-            entityId: $receipt->receipt_id,
-            new: ['status' => 'APPROVED'],
-            description: 'Menyetujui struk #'.$receipt->receipt_id,
-        );
-
-        $this->reset('validationNote');
-        session()->flash('status', 'Struk disetujui.');
-    }
-
-    public function rejectReceipt(int $receiptId): void
-    {
-        $receipt = DeliveryReceipt::query()->findOrFail($receiptId);
-
-        $receipt->fill([
-            'validation_status' => ValidationStatus::REJECTED,
-            'validated_at' => now(),
-            'validated_by_employee_id' => auth()->user()->employee_id,
-            'validation_note' => $this->validationNote !== '' ? $this->validationNote : 'Ditolak Admin.',
-        ])->save();
-
-        AuditLogger::log(
-            action: 'REJECT_RECEIPT',
-            entityType: 'DeliveryReceipt',
-            entityId: $receipt->receipt_id,
-            new: ['status' => 'REJECTED'],
-            description: 'Menolak struk #'.$receipt->receipt_id,
-        );
-
-        $this->reset('validationNote');
-        session()->flash('status', 'Struk ditolak.');
+        $this->reset(['photo', 'capturedAt']);
+        session()->flash('status', 'Foto struk tersimpan pada penyimpanan privat. Pengantaran tidak perlu menunggu foto diunggah.');
     }
 
     public function render()
@@ -291,7 +226,6 @@ class Index extends Component
 
         $deliveries = match ($this->tab) {
             'pending' => (clone $base)->where('delivery_status', DeliveryStatus::ASSIGNED),
-            'review' => (clone $base)->whereHas('receipts', fn ($q) => $q->where('validation_status', ValidationStatus::NEEDS_REVIEW)),
             default => $base,
         };
 
@@ -308,7 +242,6 @@ class Index extends Component
             'counts' => [
                 'all' => Delivery::query()->count(),
                 'pending' => Delivery::query()->where('delivery_status', DeliveryStatus::ASSIGNED)->count(),
-                'review' => DeliveryReceipt::query()->where('validation_status', ValidationStatus::NEEDS_REVIEW)->count(),
             ],
             'drivers' => Employee::query()->drivers()->orderBy('employee_name')->get(),
             'deliveryOrders' => SalesOrder::query()

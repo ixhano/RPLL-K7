@@ -14,7 +14,7 @@ enum ValidationStatus: string implements HasLabel
     public function label(): string
     {
         return match ($this) {
-            self::PENDING => 'Menunggu OCR',
+            self::PENDING => 'Belum diperiksa',
             self::PROCESSING => 'Diproses',
             self::MATCHED => 'Cocok',
             self::NEEDS_REVIEW => 'Perlu Ditinjau',

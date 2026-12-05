@@ -4,10 +4,8 @@ namespace App\Livewire;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\JournalType;
-use App\Enums\ValidationStatus;
 use App\Models\Customer;
 use App\Models\Delivery;
-use App\Models\DeliveryReceipt;
 use App\Models\FinancialJournal;
 use App\Models\GallonLedgerEntry;
 use App\Models\SalesOrder;
@@ -52,8 +50,8 @@ class Dashboard extends Component
             ->whereHas('ledgerEntries')
             ->count();
 
-        $ocrReview = DeliveryReceipt::query()
-            ->where('validation_status', ValidationStatus::NEEDS_REVIEW)
+        $pendingDeliveries = Delivery::query()
+            ->where('delivery_status', DeliveryStatus::ASSIGNED)
             ->count();
 
         $cashStats = FinancialJournal::query()
@@ -119,7 +117,7 @@ class Dashboard extends Component
             'paidOrdersToday' => $paidOrdersToday,
             'gallonsOut' => $gallonsOut,
             'customersWithGallons' => $customersWithGallons,
-            'ocrReview' => $ocrReview,
+            'pendingDeliveries' => $pendingDeliveries,
             'incomeToday' => $incomeToday,
             'expenseToday' => $expenseToday,
             'netCashToday' => $netCashToday,

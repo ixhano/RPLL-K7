@@ -42,6 +42,17 @@ class SupplyItems extends Component
 
     public bool $is_active = true;
 
+    public function baseUnitLabel(): string
+    {
+        return match ($this->item_category) {
+            'TUTUP' => 'tutup',
+            'FILTER' => 'filter',
+            'GALON' => 'galon',
+            'SEGEL' => 'segel',
+            default => 'unit',
+        };
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();
